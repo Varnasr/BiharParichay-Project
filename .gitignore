@@ -1,9 +1,3 @@
-## .gitignore Selection
-
-**Choose: `Python`** from GitHub's template options.
-
-Here's what you should add to the standard Python .gitignore:
-```gitignore
 # Additional for Parichay Project
 
 # AWS credentials and config

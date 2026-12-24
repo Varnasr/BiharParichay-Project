@@ -6,7 +6,7 @@
 No network and no dependencies. The only workflow here deployed to Pages and
 validated nothing, so none of the invariants below were checked by anything.
 
-The site is one 718 KB `index.html` with everything inline. That shape makes
+The site is one `index.html` of about 750 KB with everything inline. That shape makes
 two ordinary things dangerous, and both are checked here.
 """
 
@@ -48,7 +48,7 @@ def main():
 
     # ---------------------------------------------------------- the two hazards
     # 1. Everything is inline and there is no Content-Security-Policy. The page
-    # carries 83 inline event handlers and its whole application in a <script>
+    # carries dozens of inline event handlers and its whole application in a <script>
     # block, so adding `script-src 'self'` would take the dashboard down to a
     # static shell with nothing on the page to say why. If a policy is ever
     # wanted here, the handlers move into a file first.
@@ -61,11 +61,11 @@ def main():
           'a policy without unsafe-inline silently disables every one of them; '
           'move the handlers into a script file first')
 
-    # 2. `cache.addAll` is all or nothing. This service worker precaches five
-    # third-party origins, so the install depends on Google Fonts, cdnjs,
-    # unpkg and jsDelivr all answering at that moment. One slow or missing
-    # response rejects the whole promise, the install fails, and the site
-    # silently ships with no offline layer. Nothing on the page says so.
+    # 2. `cache.addAll` is all or nothing. One slow or missing response rejects
+    # the whole promise, the install fails, and the site silently ships with no
+    # offline layer. Until 24 December 2026 the list held files on Google
+    # Fonts, cdnjs, unpkg and jsDelivr. The libraries are in vendor/ now, so
+    # everything in ASSETS is ours, and the font stylesheet is fetched apart.
     m = re.search(r'const ASSETS = \[(.*?)\];', sw, re.S)
     check('sw.js declares its precache list', m is not None, 'const ASSETS not found')
     if m:
@@ -77,13 +77,17 @@ def main():
                 if not os.path.exists(os.path.join(ROOT, a.lstrip('/') or 'index.html'))]
         check('every local precached path is on disk', not gone,
               'would reject cache.addAll and fail the install: %s' % gone)
-        # Not a failure, but it must not grow unnoticed: each origin added here
-        # is one more third party that can fail the install.
-        origins = sorted({re.match(r'https://[^/]+', a).group(0) for a in remote})
-        check('the precache depends on no more than four third-party origins',
-              len(origins) <= 4,
-              '%d origins, each of which can fail the install on its own: %s'
-              % (len(origins), origins))
+        check('nothing precached with addAll comes from another origin', not remote,
+              'each one can fail the install on its own: %s' % remote)
+        # The page draws nothing without its libraries, so each one it loads
+        # has to be in the offline copy too.
+        libs = re.findall(r'(?:src|href)="(vendor/[^"]+)"', index)
+        missing = [x for x in libs if '/' + x not in assets]
+        check('every vendored library the page loads is precached', libs and not missing,
+              'missing from ASSETS: %s' % missing)
+
+    outside = re.findall(r'<script[^>]*\bsrc="(https?:[^"]+)"', index)
+    check('no script is loaded from another origin', not outside, str(outside))
 
     check('sw.js carries a cache name',
           re.search(r"CACHE_NAME\s*=\s*'([^']+)'", sw) is not None,
@@ -97,6 +101,33 @@ def main():
         check('index.html is precached, so CACHE_NAME must be bumped when it changes',
               any(a in ('/', '/index.html') for a in assets),
               'no longer precached, so this note needs revisiting')
+
+    # ------------------------------------------------- the data behind the tools
+    def block(name, close):
+        mm = re.search(r'const %s = [\[{]\n(.*?)\n        %s;' % (name, close), index, re.S)
+        return mm.group(1) if mm else ''
+
+    districts = block('DISTRICT_DATA', '}')
+    pops = [int(x) for x in re.findall(r"^\s+'[^']+':\s*\{pop:(\d+)", districts, re.M)]
+    check('all 38 districts are present', len(pops) == 38, '%d found' % len(pops))
+    check('the districts add to the Census 2011 population of Bihar',
+          sum(pops) == 104099452, 'they add to %d, not 104099452' % sum(pops))
+    seats = re.findall(r'^\s+\'[^\']+\':\s*\{', block('CONSTITUENCY_DATA', '}'), re.M)
+    check('all 40 Lok Sabha seats are present', len(seats) == 40, '%d found' % len(seats))
+
+    # The README states how much each tool holds, and drifted from every one.
+    readme = read('README.md')
+    counts = {
+        'Tools (%d)': index.count('class="tool-card-header"') + 1,  # and the map
+        'NFHS-6 data for %d districts': len(pops),
+        '%d Lok Sabha seats': len(seats),
+        '%d open-access sources': len(re.findall(r'\btitle:', block('READING_LIST', r'\]'))),
+        '%d events from': len(re.findall(r'\bevent:', block('TIMELINE', r'\]'))),
+        'Voices of Bihar -- %d quotes': len(re.findall(r'\bauthor:', block('QUOTES', r'\]'))),
+    }
+    for phrase, n in counts.items():
+        check('README says "%s"' % (phrase % n), phrase % n in readme,
+              'the page holds %d' % n)
 
     # ------------------------------------------------------------- references
     on_disk = set()

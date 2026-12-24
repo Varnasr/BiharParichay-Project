@@ -1,17 +1,29 @@
-const CACHE_NAME = 'bihar-parichay-v10';
+const CACHE_NAME = 'bihar-parichay-v11';
+
+// The page cannot work offline without these, so the install fails if one is missing.
 const ASSETS = [
   '/',
   '/index.html',
-  'https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=Newsreader:wght@300;400;500;600;700&family=Noto+Serif+Devanagari:wght@400;700&family=JetBrains+Mono:wght@400;500&display=swap',
-  'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js',
-  'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
-  'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
-  'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js'
+  '/js/dyslexia-font.js',
+  '/vendor/chart.umd.min.js',
+  '/vendor/d3.min.js',
+  '/vendor/d3-sankey.min.js',
+  '/vendor/leaflet.js',
+  '/vendor/leaflet.css'
+];
+
+// Fetched if it answers. A slow font server must not stop the install.
+const OPTIONAL = [
+  'https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=Newsreader:wght@300;400;500;600;700&family=Noto+Serif+Devanagari:wght@400;700&family=JetBrains+Mono:wght@400;500&display=swap'
 ];
 
 self.addEventListener('install', event => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => cache.addAll(ASSETS))
+    caches.open(CACHE_NAME).then(cache =>
+      cache.addAll(ASSETS).then(() =>
+        Promise.allSettled(OPTIONAL.map(url => cache.add(url)))
+      )
+    )
   );
   self.skipWaiting();
 });
