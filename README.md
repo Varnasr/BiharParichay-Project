@@ -45,7 +45,7 @@ This is not a textbook or a tourism site. It is a working resource built for peo
 - Reading List Generator -- 27 open-access sources, 8 topic filters
 - Impact Calculator -- translates statistics into human terms
 - Bihar Timeline -- 31 events from 600 BCE to 2026
-- Voices of Bihar -- 20 quotes, filterable by theme
+- Voices of Bihar -- 15 quotes, filterable by theme
 - District One-Pager -- printable summary for fieldworkers
 - Facilitator Guide -- 6 audience-specific listening circle session plans
 - WhatsApp Fact Cards -- 12 pre-formatted Hindi messages, one-tap share
