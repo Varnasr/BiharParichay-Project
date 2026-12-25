@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bihar-parichay-v11';
+const CACHE_NAME = 'bihar-parichay-v12';
 
 // The page cannot work offline without these, so the install fails if one is missing.
 const ASSETS = [
